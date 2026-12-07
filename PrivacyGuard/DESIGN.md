@@ -1,0 +1,2 @@
+# PrivacyGuard UI
+Operate mode. Deep burgundy navigation and actions (#500F24), cream canvas (#F7F0E3), ivory surfaces (#FFFCF6), muted gold accents (#B99A62). Serif display headings, system sans controls. A single scan action leads the overview; statistics share a divided surface. Responsive navigation and stacked findings on small screens. All data is simulated; no live scans, AI, or takedowns are implied.

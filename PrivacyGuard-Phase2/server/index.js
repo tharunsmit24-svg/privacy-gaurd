@@ -1,0 +1,15 @@
+import express from 'express';
+import helmet from 'helmet';
+import {rateLimit} from 'express-rate-limit';
+const app=express();
+app.use(helmet());
+app.use(express.json({limit:'8kb'}));
+app.use('/api',rateLimit({windowMs:60000,limit:60,standardHeaders:true,legacyHeaders:false}));
+const demo=[{id:1,type:'Email address',value:'d***@example.com',risk:'Medium',source:'Synthetic breach A'},{id:2,type:'Phone number',value:'+91 ******3210',risk:'High',source:'Synthetic breach B'},{id:3,type:'Credentials',value:'Password exposure (simulated)',risk:'Critical',source:'Synthetic breach C'}];
+app.get('/api/health',(_req,res)=>res.json({status:'ok',mode:'demo'}));
+app.post('/api/scan',(_req,res)=>res.json({mode:'demo',findings:demo}));
+app.post('/api/removals',(req,res)=>{const f=demo.find(x=>x.id===req.body?.id);if(!f)return res.status(400).json({error:'Select a valid demo finding.'});res.status(201).json({...f,status:'Draft — not submitted'});});
+app.post('/api/guidance',(req,res)=>{const q=req.body?.question;if(typeof q!=='string'||!q.trim()||q.length>500)return res.status(400).json({error:'Enter a question of 1–500 characters.'});res.json({mode:'rule-based',reply:/password|credential/i.test(q)?'Change the affected password, revoke active sessions and enable MFA.':/remov|delete/i.test(q)?'Use the source’s authorized privacy or takedown process. Removal cannot be guaranteed.':'Verify the exposure, watch for phishing and enable multi-factor authentication.'});});
+app.use('/api',(_req,res)=>res.status(404).json({error:'API route not found.'}));
+app.use((err,_req,res,_next)=>res.status(err.status===413?413:err.status===400?400:500).json({error:'Request could not be processed.'}));
+app.listen(3001,'127.0.0.1',()=>console.log('PrivacyGuard API: http://127.0.0.1:3001'));
