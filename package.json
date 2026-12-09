@@ -17,7 +17,7 @@
     "restore": "node server/scripts/restore.js",
     "prune": "node server/scripts/prune.js",
     "seed": "node server/scripts/seed-demo.js",
-    "test": "node --test server/tests/",
+    "test": "node --test",
     "test:unit": "node --test server/tests/security.test.js server/tests/risk.test.js server/tests/removal.test.js",
     "test:integration": "node --test server/tests/integration.test.js",
     "test:mongo": "node --test server/tests/mongo.test.js server/tests/data-ops.test.js"
