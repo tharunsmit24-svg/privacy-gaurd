@@ -1,0 +1,18 @@
+export const BACKUP_COLLECTIONS = [
+  'users',
+  'sessions',
+  'verificationChallenges',
+  'identities',
+  'consents',
+  'scans',
+  'findings',
+  'removals',
+  'removalEvents',
+  'verificationEvidence',
+  'monitorSubscriptions',
+  'jobs',
+  'notifications',
+  'demoSourceRecords',
+  'workspaces',
+  'auditEvents',
+];

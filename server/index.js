@@ -1,15 +1,64 @@
-import express from 'express';
-import helmet from 'helmet';
-import {rateLimit} from 'express-rate-limit';
-const app=express();
-app.use(helmet());
-app.use(express.json({limit:'8kb'}));
-app.use('/api',rateLimit({windowMs:60000,limit:60,standardHeaders:true,legacyHeaders:false}));
-const demo=[{id:1,type:'Email address',value:'d***@example.com',risk:'Medium',source:'Synthetic breach A'},{id:2,type:'Phone number',value:'+91 ******3210',risk:'High',source:'Synthetic breach B'},{id:3,type:'Credentials',value:'Password exposure (simulated)',risk:'Critical',source:'Synthetic breach C'}];
-app.get('/api/health',(_req,res)=>res.json({status:'ok',mode:'demo'}));
-app.post('/api/scan',(_req,res)=>res.json({mode:'demo',findings:demo}));
-app.post('/api/removals',(req,res)=>{const f=demo.find(x=>x.id===req.body?.id);if(!f)return res.status(400).json({error:'Select a valid demo finding.'});res.status(201).json({...f,status:'Draft — not submitted'});});
-app.post('/api/guidance',(req,res)=>{const q=req.body?.question;if(typeof q!=='string'||!q.trim()||q.length>500)return res.status(400).json({error:'Enter a question of 1–500 characters.'});res.json({mode:'rule-based',reply:/password|credential/i.test(q)?'Change the affected password, revoke active sessions and enable MFA.':/remov|delete/i.test(q)?'Use the source’s authorized privacy or takedown process. Removal cannot be guaranteed.':'Verify the exposure, watch for phishing and enable multi-factor authentication.'});});
-app.use('/api',(_req,res)=>res.status(404).json({error:'API route not found.'}));
-app.use((err,_req,res,_next)=>res.status(err.status===413?413:err.status===400?400:500).json({error:'Request could not be processed.'}));
-app.listen(3001,'127.0.0.1',()=>console.log('PrivacyGuard API: http://127.0.0.1:3001'));
+import { createContext } from './context.js';
+import { createApp } from './app.js';
+import { startWorkerLoop } from './jobs.js';
+
+const ctx = await createContext();
+const app = createApp(ctx);
+
+for (const warning of ctx.config.warnings) console.warn(`[config] ${warning}`);
+
+const server = app.listen(ctx.config.port, ctx.config.host, () => {
+  console.log(`PrivacyGuard API listening on http://${ctx.config.host}:${ctx.config.port}`);
+  console.log(`Store: ${ctx.store.kind} · AI: ${ctx.config.ai.configured ? 'external' : 'rules'} · Live scanning: ${ctx.config.breach.liveEnabled ? 'enabled' : 'disabled'}`);
+});
+
+let worker = null;
+if (ctx.config.monitoring.inlineWorker) {
+  worker = startWorkerLoop(ctx);
+  console.log('Inline job worker started (INLINE_WORKER=true). Use npm run worker for a separate process.');
+}
+
+let closing = false;
+
+async function shutdown(signal, exitCode = 0) {
+  if (closing) return;
+  closing = true;
+  console.log(`Received ${signal}. Draining requests and jobs.`);
+
+  const forceTimer = setTimeout(() => {
+    console.error(`Shutdown exceeded ${ctx.config.shutdownTimeoutMs}ms; forcing exit.`);
+    server.closeAllConnections?.();
+    process.exit(1);
+  }, ctx.config.shutdownTimeoutMs);
+  forceTimer.unref();
+
+  try {
+    // Stop scheduling new job work and let an in-flight tick finish.
+    await worker?.stop();
+
+    const closed = new Promise((resolve) => server.close(resolve));
+    // Keep-alive sockets would otherwise hold the server open until their timeout.
+    server.closeIdleConnections?.();
+    setTimeout(() => server.closeAllConnections?.(), Math.max(1000, ctx.config.shutdownTimeoutMs - 4000)).unref?.();
+
+    await closed;
+    await ctx.close();
+    clearTimeout(forceTimer);
+    console.log('Shutdown complete.');
+    process.exit(exitCode);
+  } catch (error) {
+    console.error(`Shutdown failed: ${error.message}`);
+    process.exit(1);
+  }
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('uncaughtException', (error) => {
+  console.error('Uncaught exception:', error);
+  shutdown('uncaughtException', 1);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled rejection:', reason);
+  shutdown('unhandledRejection', 1);
+});

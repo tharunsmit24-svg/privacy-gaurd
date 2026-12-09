@@ -1,7 +1,11 @@
 node_modules/
 dist/
+data/
 .env
 .env.*
 !.env.example
 *.log
+*.zip
 .DS_Store
+coverage/
+backups/

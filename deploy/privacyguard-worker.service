@@ -1,0 +1,24 @@
+[Unit]
+Description=PrivacyGuard job worker and monitoring scheduler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=privacyguard
+Group=privacyguard
+WorkingDirectory=/opt/privacyguard
+EnvironmentFile=/etc/privacyguard/privacyguard.env
+ExecStart=/usr/bin/node server/worker.js
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/privacyguard/backups
+
+[Install]
+WantedBy=multi-user.target

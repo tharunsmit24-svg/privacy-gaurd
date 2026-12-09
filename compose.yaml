@@ -1,0 +1,65 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file:
+      - .env.compose
+    environment:
+      NODE_ENV: development
+      APP_ORIGIN: http://localhost:8080
+      HOST: 0.0.0.0
+      PORT: 3001
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: privacyguard
+      COOKIE_SECURE: "false"
+      INLINE_WORKER: "false"
+      IDENTITY_ENCRYPTION_KEY: ${IDENTITY_ENCRYPTION_KEY:?Set IDENTITY_ENCRYPTION_KEY in .env.compose}
+      IDENTITY_HMAC_KEY: ${IDENTITY_HMAC_KEY:?Set IDENTITY_HMAC_KEY in .env.compose}
+      OTP_SECRET: ${OTP_SECRET:?Set OTP_SECRET in .env.compose}
+      CSRF_SECRET: ${CSRF_SECRET:?Set CSRF_SECRET in .env.compose}
+    ports:
+      - "127.0.0.1:8080:3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    build: .
+    restart: unless-stopped
+    command: ["node", "server/worker.js"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+    env_file:
+      - .env.compose
+    environment:
+      NODE_ENV: development
+      APP_ORIGIN: http://localhost:8080
+      MONGODB_URI: mongodb://mongo:27017
+      MONGODB_DB: privacyguard
+      COOKIE_SECURE: "false"
+      IDENTITY_ENCRYPTION_KEY: ${IDENTITY_ENCRYPTION_KEY:?Set IDENTITY_ENCRYPTION_KEY in .env.compose}
+      IDENTITY_HMAC_KEY: ${IDENTITY_HMAC_KEY:?Set IDENTITY_HMAC_KEY in .env.compose}
+      OTP_SECRET: ${OTP_SECRET:?Set OTP_SECRET in .env.compose}
+      CSRF_SECRET: ${CSRF_SECRET:?Set CSRF_SECRET in .env.compose}
+
+volumes:
+  mongo-data:

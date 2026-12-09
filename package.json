@@ -1,22 +1,41 @@
 {
   "name": "privacyguard",
-  "version": "0.1.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "server": "node server/index.js"
+    "start": "node server/index.js",
+    "server": "node server/index.js",
+    "worker": "node server/worker.js",
+    "migrate": "node server/scripts/migrate.js",
+    "backup": "node server/scripts/backup.js",
+    "restore": "node server/scripts/restore.js",
+    "prune": "node server/scripts/prune.js",
+    "seed": "node server/scripts/seed-demo.js",
+    "test": "node --test server/tests/",
+    "test:unit": "node --test server/tests/security.test.js server/tests/risk.test.js server/tests/removal.test.js",
+    "test:integration": "node --test server/tests/integration.test.js",
+    "test:mongo": "node --test server/tests/mongo.test.js server/tests/data-ops.test.js"
   },
   "dependencies": {
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "lucide-react": "^0.468.0",
+    "bson": "^6.10.4",
     "express": "^5.1.0",
+    "express-rate-limit": "^7.5.0",
     "helmet": "^8.1.0",
-    "express-rate-limit": "^7.5.0"
+    "lucide-react": "^0.468.0",
+    "mongodb": "^6.16.0",
+    "nodemailer": "^10.6.4",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "mongodb-memory-server": "^10.4.3",
     "vite": "^6.0.0"
   }
 }
